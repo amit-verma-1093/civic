@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Departments — Admin Console{% endblock %}
+{% block page_heading %}Department Directory{% endblock %}
+
+{% block content %}
+<div class="alert alert-info small py-2 mb-4">
+  <i class="bi bi-info-circle me-1"></i> Internal municipal departments are <strong>simulated</strong> for this hackathon MVP. AI recommendations are always validated against this directory.
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cs-card">
+      <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Configured Departments</h2></div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Department</th>
+              <th>Supported Categories</th>
+              <th>Assigned</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in departments %}
+              <tr>
+                <td>
+                  <div class="fw-semibold" style="color:var(--cs-navy);">{{ d.name }}</div>
+                  <div class="small text-muted">{{ d.description }}</div>
+                </td>
+                <td>
+                  {% for cat in d.get_supported_categories() %}
+                    <span class="badge bg-light text-dark border me-1 mb-1">{{ cat }}</span>
+                  {% endfor %}
+                </td>
+                <td class="fw-bold">{{ dept_counts.get(d.name, 0) }}</td>
+                <td>
+                  <span class="badge {% if d.active %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                    {{ 'Active' if d.active else 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <form method="POST" action="{{ url_for('admin.toggle_department', dept_id=d.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                      {{ 'Disable' if d.active else 'Enable' }}
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cs-card">
+      <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Add Department</h2></div>
+      <div class="cs-card-body">
+        <form method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Department Name</label>
+            <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g., Parks & Trees Department">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Description</label>
+            <textarea name="description" rows="2" class="form-control form-control-sm" placeholder="Responsibilities..."></textarea>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Demo Email</label>
+            <input type="email" name="contact_email" class="form-control form-control-sm" placeholder="dept@civicsignal.demo">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Supported Categories</label>
+            {% for cat in categories %}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="supported_categories" value="{{ cat }}" id="cat_{{ loop.index }}">
+                <label class="form-check-label small" for="cat_{{ loop.index }}">{{ cat }}</label>
+              </div>
+            {% endfor %}
+          </div>
+          <button type="submit" class="btn btn-navy btn-sm w-100">Add Department</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

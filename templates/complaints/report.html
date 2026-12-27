@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Report a Problem — CivicSignal AI{% endblock %}
+{% block page_heading %}Report a Civic Problem{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="cs-card">
+      <div class="cs-card-header">
+        <h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);"><i class="bi bi-pencil-square me-1 text-info"></i> Complaint Details</h2>
+        <span class="ai-pill {% if ai_status.configured %}ai-pill-live{% else %}ai-pill-fallback{% endif %}">
+          {{ 'Gemini AI Ready' if ai_status.configured else 'Rule-Based Fallback Ready' }}
+        </span>
+      </div>
+      <div class="cs-card-body">
+        <form id="complaintReportForm" method="POST" enctype="multipart/form-data" novalidate>
+          {{ form.hidden_tag() }}
+          {{ form.latitude(id="latitude", type="hidden") }}
+          {{ form.longitude(id="longitude", type="hidden") }}
+          {{ form.ai_analysis_json(id="ai_analysis_json") }}
+          {{ form.ai_structured_description(id="ai_structured_description") }}
+          {{ form.ai_priority(id="ai_priority") }}
+          {{ form.ai_department(id="ai_department") }}
+          {{ form.ai_approved(id="ai_approved") }}
+
+          <div class="mb-3">
+            {{ form.title.label(class="form-label fw-semibold small") }}
+            {{ form.title(id="title", class="form-control", placeholder="e.g., Large pothole near City Market") }}
+            {% for err in form.title.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+
+          <div class="mb-3">
+            {{ form.description.label(class="form-label fw-semibold small") }}
+            {{ form.description(id="description", class="form-control", rows="4", placeholder="Describe the problem in your own words. Example: There is a large pothole near our market. Rainwater collects inside it and people may meet with accidents.") }}
+            {% for err in form.description.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+
+          <!-- Prominent AI Analysis Trigger -->
+          <div class="p-3 rounded-3 mb-3 border" style="background:#f0f9ff;border-color:#bae6fd !important;">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <div class="fw-semibold small" style="color:var(--cs-navy);">Let our AI Agent structure your complaint</div>
+                <div class="text-muted" style="font-size:0.78rem;">Identifies category, safety risks, priority, department &amp; potentially related reports.</div>
+              </div>
+              <button type="button" id="btnAnalyzeAI" class="btn btn-cyan">
+                <i class="bi bi-stars me-1"></i> Analyze Complaint with AI
+              </button>
+            </div>
+            <div id="aiLoadingState" class="d-none mt-2 small text-primary">
+              <span class="spinner-border spinner-border-sm me-1"></span> Running agent tools (classify, extract location, priority, department, similarity)...
+            </div>
+            <div id="aiErrorBox" class="alert alert-danger py-2 px-3 small mt-2 mb-0 d-none"></div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              {{ form.category.label(class="form-label fw-semibold small") }}
+              {{ form.category(id="category", class="form-select") }}
+              {% for err in form.category.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              {{ form.photo.label(class="form-label fw-semibold small") }}
+              {{ form.photo(id="photo", class="form-control", accept=".png,.jpg,.jpeg,.webp") }}
+              <div class="form-text">PNG, JPG, or WEBP up to 5 MB.</div>
+              {% for err in form.photo.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+
+          <div id="photoPreviewWrap" class="mb-3 d-none">
+            <div class="small fw-semibold mb-1">Photo Preview</div>
+            <img id="photoPreviewImg" class="cs-photo-preview" alt="Complaint preview">
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              {{ form.location_text.label(class="form-label fw-semibold small mb-0") }}
+              <button type="button" id="btnUseGps" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                <i class="bi bi-crosshair me-1"></i> Use My GPS
+              </button>
+            </div>
+            {{ form.location_text(id="location_text", class="form-control", placeholder="Enter street, landmark, or click on the map below") }}
+            <div id="gpsStatus" class="form-text">GPS is optional. You can always type a location manually.</div>
+            {% for err in form.location_text.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+
+          <!-- Interactive Google Map OR Transparent Fallback -->
+          <div class="mb-4">
+            <div class="cs-map-box">
+              {% if maps_configured %}
+                <div id="pickerMap" style="width:100%;height:100%;"
+                     data-default-lat="{{ default_map_lat }}"
+                     data-default-lng="{{ default_map_lng }}"
+                     data-default-zoom="{{ default_map_zoom }}"></div>
+              {% else %}
+                <div class="cs-map-fallback">
+                  <i class="bi bi-geo-alt-fill fs-2 text-secondary mb-2"></i>
+                  <div class="fw-semibold text-dark mb-1">Google Maps Fallback Active</div>
+                  <div class="small" style="max-width:360px;">
+                    <code>GOOGLE_MAPS_API_KEY</code> is not yet configured in <code>.env</code>.
+                    You can still enter your location manually above or click <strong>Use My GPS</strong> to capture coordinates.
+                  </div>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            {{ form.submit(class="btn btn-navy px-4") }}
+            <a href="{{ url_for('citizen.dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: AI Complaint Analysis Agent Output -->
+  <div class="col-lg-5">
+    <div id="aiResultPanel" class="cs-ai-panel p-3 d-none">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);"><i class="bi bi-robot me-1 text-info"></i> AI Analysis Review</h2>
+        <span id="aiProviderBadge" class="ai-pill ai-pill-fallback"></span>
+      </div>
+
+      <div id="aiFallbackNotice" class="alert alert-warning py-2 px-3 small mb-3 d-none"></div>
+
+      <!-- Potentially Related Complaint Warning -->
+      <div id="aiSimilarWarning" class="alert alert-warning border-warning-subtle py-2 px-3 small mb-3 d-none">
+        <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i> Potentially Related Complaint(s) Found</div>
+        <div class="text-muted mb-2">Similarity is not proof—your report will still be preserved for administrator review.</div>
+        <div id="aiSimilarList"></div>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Identified Problem</label>
+        <input id="aiFieldProblem" type="text" class="form-control form-control-sm" disabled>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Normalized Title</label>
+        <input id="aiFieldTitle" type="text" class="form-control form-control-sm" disabled>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-6">
+          <label class="form-label small fw-semibold mb-1">Suggested Category</label>
+          <select id="aiFieldCategory" class="form-select form-select-sm" disabled>
+            {% for cat in ['Road Damage','Garbage Collection','Water Leakage','Broken Streetlight','Drainage & Sanitation','Other'] %}
+              <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold mb-1">Suggested Priority</label>
+          <select id="aiFieldPriority" class="form-select form-select-sm" disabled>
+            {% for p in ['Low','Medium','High','Critical'] %}
+              <option value="{{ p }}">{{ p }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Recommended Department <span class="text-muted fw-normal">(simulated)</span></label>
+        <input id="aiFieldDepartment" type="text" class="form-control form-control-sm" disabled>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Structured Description</label>
+        <textarea id="aiFieldStructuredDesc" rows="4" class="form-control form-control-sm" disabled></textarea>
+      </div>
+
+      <div class="bg-white border rounded-2 p-2 mb-2 small">
+        <div><strong>Extracted Location Hint:</strong> <span id="aiExtractedLocation" class="text-muted"></span></div>
+        <div><strong>Reason:</strong> <span id="aiReasonText" class="text-muted"></span></div>
+        <div><strong>Confidence:</strong> <span id="aiConfidenceText" class="fw-semibold text-primary"></span></div>
+      </div>
+
+      <div class="mb-2">
+        <div class="small fw-semibold mb-1">Safety Indicators</div>
+        <div id="aiSafetyIndicators"></div>
+      </div>
+
+      <div class="mb-3">
+        <div class="small fw-semibold mb-1">Missing Information (Helpful to Add)</div>
+        <ul id="aiMissingInfo" class="small text-muted mb-0 ps-3"></ul>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" id="btnApproveAI" class="btn btn-sm btn-navy flex-grow-1">
+          <i class="bi bi-check2-circle me-1"></i> Approve &amp; Submit
+        </button>
+        <button type="button" id="btnEditAI" data-editing="0" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-pencil-square"></i> Edit Details
+        </button>
+        <button type="button" id="btnReanalyzeAI" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-clockwise"></i> Re-analyze
+        </button>
+      </div>
+
+      <details class="small">
+        <summary class="fw-semibold text-muted" style="cursor:pointer;">View Agent Tool Execution Trace</summary>
+        <div id="aiToolTrace" class="mt-2"></div>
+      </details>
+
+      <div class="text-muted mt-2" style="font-size:0.72rem;">
+        Your original complaint description is always preserved separately. AI recommendations require administrator review before official routing.
+      </div>
+    </div>
+
+    <!-- Helpful guidance card shown before analysis runs -->
+    <div class="cs-card mt-3">
+      <div class="cs-card-header"><h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">How It Works</h3></div>
+      <div class="cs-card-body small text-muted">
+        <ol class="ps-3 mb-0">
+          <li class="mb-2">Write what you observed and optionally attach a photo or map pin.</li>
+          <li class="mb-2">Click <strong>Analyze My Complaint with AI</strong> to run structured tool-based analysis.</li>
+          <li class="mb-2">Edit or approve the AI suggestions, then submit your report.</li>
+          <li>An authorized administrator reviews the report before assigning a department.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/maps.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ai_analysis.js') }}"></script>
+{% if maps_configured %}
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initCivicPickerMap"></script>
+{% endif %}
+{% endblock %}

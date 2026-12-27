@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "base.html" import status_badge, priority_badge with context %}
+{% block title %}Map View — Admin Console{% endblock %}
+{% block page_heading %}Civic Issue Map View{% endblock %}
+
+{% block content %}
+<div class="cs-card mb-4">
+  <div class="cs-card-header flex-wrap gap-2">
+    <div>
+      <h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Mapped Complaints ({{ markers | length }})</h2>
+      <div class="small text-muted">Marker colors indicate priority: Critical (Red), High (Orange), Medium (Amber), Low (Green).</div>
+    </div>
+    <span class="ai-pill {% if maps_configured %}ai-pill-live{% else %}ai-pill-fallback{% endif %}">
+      {{ 'Google Maps Active' if maps_configured else 'Fallback List Active' }}
+    </span>
+  </div>
+  <div class="cs-card-body">
+    <div class="cs-map-box cs-map-lg">
+      {% if maps_configured %}
+        <div id="adminMap" style="width:100%;height:100%;"
+             data-default-lat="{{ default_map_lat }}"
+             data-default-lng="{{ default_map_lng }}"
+             data-default-zoom="{{ default_map_zoom }}"></div>
+      {% else %}
+        <div class="cs-map-fallback">
+          <i class="bi bi-map fs-1 text-secondary mb-2"></i>
+          <h3 class="h6 fw-bold text-dark">Google Maps API Key Not Yet Added</h3>
+          <p class="small mb-0" style="max-width:440px;">
+            Insert your <code>GOOGLE_MAPS_API_KEY</code> in <code>.env</code> and restart <code>python app.py</code>
+            to view interactive priority-colored markers. All stored coordinates are listed below in the meantime.
+          </p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="cs-card">
+  <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Stored Complaint Coordinates</h2></div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>ID</th><th>Title</th><th>Location</th><th>Coordinates</th><th>Priority</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for m in markers %}
+          <tr>
+            <td><a href="{{ url_for('admin.complaint_detail', complaint_id=m.id) }}" class="fw-bold text-decoration-none">{{ m.code }}</a></td>
+            <td>{{ m.title }}</td>
+            <td>{{ m.location }}</td>
+            <td><code>{{ "%.5f"|format(m.latitude) }}, {{ "%.5f"|format(m.longitude) }}</code></td>
+            <td>{{ priority_badge(m.priority) }}</td>
+            <td>{{ status_badge(m.status) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No complaints have GPS coordinates attached yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script id="mapComplaintsData" type="application/json">{{ markers | tojson }}</script>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if maps_configured %}
+  <script src="{{ url_for('static', filename='js/maps.js') }}"></script>
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initCivicAdminMap"></script>
+{% endif %}
+{% endblock %}

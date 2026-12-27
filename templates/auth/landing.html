@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}CivicSignal AI — Civic Issue Reporting &amp; Resolution Portal{% endblock %}
+
+{% block public_content %}
+<!-- Concise Public Entry Header (Government Service Portal Style) -->
+<section class="bg-white border-bottom py-5">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-2 px-2 py-1">
+          Municipal Civic Issue Platform
+        </span>
+        <h1 class="h2 fw-bold mb-2" style="color: var(--cs-navy);">
+          Report Local Civic Issues &amp; Track Resolution
+        </h1>
+        <p class="text-muted mb-3" style="max-width: 640px;">
+          CivicSignal AI connects residents with municipal teams using structured complaint intake,
+          interactive location pinning, duplicate detection, and administrator-reviewed department routing.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('complaints.report') }}" class="btn btn-cyan px-4">
+            <i class="bi bi-plus-circle me-1"></i> Report a Problem
+          </a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-navy px-4">
+            Citizen Registration
+          </a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary px-4">
+            Track Existing Report
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="cs-card p-3 bg-light border">
+          <div class="small fw-bold text-uppercase text-muted mb-2">Quick Portal Access</div>
+          <a href="{{ url_for('auth.login') }}" class="d-flex justify-content-between align-items-center p-2 mb-2 bg-white border rounded-2 text-decoration-none text-dark">
+            <span><i class="bi bi-person-circle text-primary me-2"></i><strong>Citizen Portal</strong></span>
+            <i class="bi bi-arrow-right text-muted"></i>
+          </a>
+          <a href="{{ url_for('auth.admin_login') }}" class="d-flex justify-content-between align-items-center p-2 bg-white border rounded-2 text-decoration-none text-dark">
+            <span><i class="bi bi-shield-lock text-info me-2"></i><strong>Admin Console</strong></span>
+            <i class="bi bi-arrow-right text-muted"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section id="how-it-works" class="py-4 border-bottom bg-light">
+  <div class="container py-2">
+    <h2 class="h5 fw-bold mb-3" style="color: var(--cs-navy);">How It Works</h2>
+    <div class="row g-3">
+      <div class="col-md-3">
+        <div class="cs-card p-3 h-100">
+          <div class="small fw-bold text-info mb-1">Step 1</div>
+          <h3 class="h6 fw-bold mb-1" style="color: var(--cs-navy);">Describe &amp; Pin Location</h3>
+          <p class="small text-muted mb-0">Submit a complaint with plain text, an optional photo, and map or GPS coordinates.</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="cs-card p-3 h-100">
+          <div class="small fw-bold text-info mb-1">Step 2</div>
+          <h3 class="h6 fw-bold mb-1" style="color: var(--cs-navy);">AI-Assisted Analysis</h3>
+          <p class="small text-muted mb-0">Run structured analysis to identify the problem, safety cues, priority, and similar reports.</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="cs-card p-3 h-100">
+          <div class="small fw-bold text-info mb-1">Step 3</div>
+          <h3 class="h6 fw-bold mb-1" style="color: var(--cs-navy);">Admin Verification</h3>
+          <p class="small text-muted mb-0">An authorized administrator reviews recommendations before assigning a municipal department.</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="cs-card p-3 h-100">
+          <div class="small fw-bold text-info mb-1">Step 4</div>
+          <h3 class="h6 fw-bold mb-1" style="color: var(--cs-navy);">Track Updates</h3>
+          <p class="small text-muted mb-0">Follow every status change and remark from submission through resolution.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Civic Issue Categories -->
+<section id="categories" class="py-4 bg-white border-bottom">
+  <div class="container py-2">
+    <h2 class="h5 fw-bold mb-3" style="color: var(--cs-navy);">Supported Civic Issue Categories</h2>
+    <div class="row g-3">
+      {% set cats = [
+        ('bi-cone-striped', 'Road Damage & Potholes', 'Potholes, cracks, sunken surfaces, and road safety hazards.'),
+        ('bi-trash3', 'Garbage Collection', 'Overflowing bins, uncollected waste, and illegal dumping.'),
+        ('bi-droplet-half', 'Water Leakage', 'Leaking supply lines, burst pipes, and water wastage.'),
+        ('bi-lightbulb-off', 'Broken Streetlights', 'Dark streets, faulty poles, and non-functional lamps.'),
+        ('bi-water', 'Drainage & Sanitation', 'Blocked drains, waterlogging, open manholes, and sewage issues.')
+      ] %}
+      {% for icon, title, desc in cats %}
+        <div class="col-md-4 col-lg">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <i class="bi {{ icon }} fs-4 text-info d-block mb-2"></i>
+            <h3 class="h6 fw-bold mb-1" style="color: var(--cs-navy);">{{ title }}</h3>
+            <p class="small text-muted mb-0">{{ desc }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- AI Explanation & Portals -->
+<section id="portals" class="py-4 bg-light">
+  <div class="container py-2">
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="cs-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 fw-bold mb-0" style="color: var(--cs-navy);">AI-Powered Complaint Analysis</h2>
+            <span class="ai-pill {% if ai_status.configured %}ai-pill-live{% else %}ai-pill-fallback{% endif %}">
+              {{ 'Gemini Connected' if ai_status.configured else 'Fallback Mode' }}
+            </span>
+          </div>
+          <p class="small text-muted mb-2">
+            Inside the complaint reporting page, clicking <strong>Analyze Complaint with AI</strong> runs modular backend
+            tools to classify the issue, extract approximate location hints, evaluate safety-based priority, recommend
+            a department from the directory, and flag potentially similar complaints.
+          </p>
+          <p class="small text-muted mb-0">
+            <strong>Human-in-the-loop:</strong> AI outputs remain editable recommendations. Official assignment and status
+            updates always require authorized administrator approval.
+          </p>
+        </div>
+      </div>
+      <div class="col-lg-3">
+        <div class="cs-card p-4 h-100 d-flex flex-column">
+          <h2 class="h6 fw-bold mb-2" style="color: var(--cs-navy);"><i class="bi bi-people text-primary me-1"></i> Citizen Portal</h2>
+          <p class="small text-muted flex-grow-1">Register an account, submit complaints with photos and locations, view notifications, and track status timelines.</p>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-primary">Open Citizen Login</a>
+        </div>
+      </div>
+      <div class="col-lg-3">
+        <div class="cs-card p-4 h-100 d-flex flex-column">
+          <h2 class="h6 fw-bold mb-2" style="color: var(--cs-navy);"><i class="bi bi-shield-check text-info me-1"></i> Admin Portal</h2>
+          <p class="small text-muted flex-grow-1">Review pending approvals, inspect duplicate links, manage departments, analyze charts, and view mapped issues.</p>
+          <a href="{{ url_for('auth.admin_login') }}" class="btn btn-sm btn-navy">Open Admin Login</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="bg-white border-top py-4">
+  <div class="container">
+    <div class="row g-3 small text-muted align-items-center">
+      <div class="col-md-5">
+        <strong style="color: var(--cs-navy);">CivicSignal AI</strong> &mdash; AI Agent Hackathon 2026 MVP.<br>
+        Simulated municipal routing for demonstration purposes.
+      </div>
+      <div class="col-md-4">
+        <strong class="text-dark">Quick Links:</strong>
+        <a href="{{ url_for('auth.register') }}" class="text-decoration-none ms-2">Register</a> &middot;
+        <a href="{{ url_for('auth.login') }}" class="text-decoration-none">Citizen Login</a> &middot;
+        <a href="{{ url_for('auth.admin_login') }}" class="text-decoration-none">Admin Login</a>
+      </div>
+      <div class="col-md-3 text-md-end">
+        Support: <span class="text-dark">support@civicsignal.demo</span>
+      </div>
+    </div>
+  </div>
+</footer>
+{% endblock %}

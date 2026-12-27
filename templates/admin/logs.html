@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Activity Logs — Admin Console{% endblock %}
+{% block page_heading %}System Activity Logs{% endblock %}
+
+{% block content %}
+<div class="cs-card">
+  <div class="cs-card-header">
+    <h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Audit Trail (Latest 200 Events)</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Timestamp</th>
+          <th>Actor</th>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td class="text-muted text-nowrap">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="fw-semibold">{{ log.actor_name }}</td>
+            <td><code>{{ log.action }}</code></td>
+            <td>{{ log.target_type or '' }} {{ log.target_id or '' }}</td>
+            <td class="text-muted">{{ log.details or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-4">No activity logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

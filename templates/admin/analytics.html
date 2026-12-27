@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Reports & Analytics — Admin Console{% endblock %}
+{% block page_heading %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <p class="text-muted mb-0">Live distribution metrics across all complaints stored in SQLite.</p>
+  <a href="{{ url_for('admin.export_csv') }}" class="btn btn-sm btn-navy">
+    <i class="bi bi-download me-1"></i> Export CSV Report
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="cs-stat-card"><div><div class="cs-stat-label">Total Reports</div><div class="cs-stat-value">{{ total }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="cs-stat-card"><div><div class="cs-stat-label">Resolution Rate</div><div class="cs-stat-value" style="color:var(--cs-green);">{{ resolution_rate }}%</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="cs-stat-card"><div><div class="cs-stat-label">Pending Review</div><div class="cs-stat-value" style="color:var(--cs-orange);">{{ pending }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="cs-stat-card"><div><div class="cs-stat-label">High / Critical</div><div class="cs-stat-value" style="color:var(--cs-red);">{{ high_prio }}</div></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Complaints by Category</h2></div>
+      <div class="cs-card-body"><canvas id="anCat" height="240"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Department Workload</h2></div>
+      <div class="cs-card-body"><canvas id="anDept" height="240"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Status Pipeline</h2></div>
+      <div class="cs-card-body"><canvas id="anStatus" height="240"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Priority Breakdown</h2></div>
+      <div class="cs-card-body"><canvas id="anPrio" height="240"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script id="analyticsChartData" type="application/json">{{ chart_data | tojson }}</script>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const d = JSON.parse(document.getElementById("analyticsChartData").textContent);
+  const colors = ["#0f2b4c", "#0891b2", "#2563eb", "#d97706", "#059669", "#dc2626"];
+
+  new Chart(document.getElementById("anCat"), {
+    type: "bar",
+    data: { labels: d.categories.labels, datasets: [{ label: "Complaints", data: d.categories.values, backgroundColor: colors, borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+  new Chart(document.getElementById("anDept"), {
+    type: "doughnut",
+    data: { labels: d.departments.labels, datasets: [{ data: d.departments.values, backgroundColor: colors }] },
+    options: { plugins: { legend: { position: "bottom" } } }
+  });
+  new Chart(document.getElementById("anStatus"), {
+    type: "bar",
+    data: { labels: d.statuses.labels, datasets: [{ label: "Count", data: d.statuses.values, backgroundColor: "#0891b2", borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+  new Chart(document.getElementById("anPrio"), {
+    type: "pie",
+    data: { labels: d.priorities.labels, datasets: [{ data: d.priorities.values, backgroundColor: ["#64748b", "#d97706", "#ea580c", "#dc2626"] }] },
+    options: { plugins: { legend: { position: "bottom" } } }
+  });
+});
+</script>
+{% endblock %}

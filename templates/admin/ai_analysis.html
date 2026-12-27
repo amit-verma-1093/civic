@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "base.html" import priority_badge with context %}
+{% block title %}AI Analysis Hub — Admin Console{% endblock %}
+{% block page_heading %}AI Analysis Hub{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="cs-stat-card">
+      <div><div class="cs-stat-label">Gemini API Analyses</div><div class="cs-stat-value" style="color:var(--cs-green);">{{ gemini_count }}</div></div>
+      <div class="cs-stat-icon" style="background:var(--cs-green-bg);color:var(--cs-green);"><i class="bi bi-stars"></i></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="cs-stat-card">
+      <div><div class="cs-stat-label">Rule-Based Fallback Runs</div><div class="cs-stat-value" style="color:var(--cs-orange);">{{ fallback_count }}</div></div>
+      <div class="cs-stat-icon" style="background:var(--cs-orange-bg);color:var(--cs-orange);"><i class="bi bi-cpu"></i></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="cs-stat-card">
+      <div><div class="cs-stat-label">Avg Confidence</div><div class="cs-stat-value">{{ (avg_conf * 100) | round | int }}%</div></div>
+      <div class="cs-stat-icon" style="background:var(--cs-cyan-soft);color:var(--cs-cyan);"><i class="bi bi-graph-up"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="cs-card">
+  <div class="cs-card-header"><h2 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Recent Structured AI Outputs</h2></div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Complaint</th>
+          <th>Identified Problem</th>
+          <th>Recommended Dept</th>
+          <th>Priority</th>
+          <th>Conf.</th>
+          <th>Provider</th>
+          <th>Approved</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in analyses %}
+          <tr>
+            <td><a href="{{ url_for('admin.complaint_detail', complaint_id=a.complaint_id) }}" class="fw-bold text-decoration-none">{{ a.complaint.complaint_code }}</a></td>
+            <td>{{ a.identified_problem }}</td>
+            <td>{{ a.recommended_department }}</td>
+            <td>{{ priority_badge(a.priority) }}</td>
+            <td>{{ (a.confidence * 100) | round | int }}%</td>
+            <td>
+              <span class="ai-pill {% if a.analysis_provider.startswith('gemini:') %}ai-pill-live{% else %}ai-pill-fallback{% endif %}">
+                {{ a.analysis_provider }}
+              </span>
+            </td>
+            <td>{{ 'Yes' if a.approved_by_admin else 'Pending' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No AI analyses recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

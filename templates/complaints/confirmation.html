@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "base.html" import status_badge, priority_badge with context %}
+{% block title %}Complaint Submitted — CivicSignal AI{% endblock %}
+{% block page_heading %}Submission Confirmed{% endblock %}
+
+{% block content %}
+<div class="cs-card mx-auto" style="max-width: 720px;">
+  <div class="cs-card-body p-4 p-md-5 text-center">
+    <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle"
+         style="width:64px;height:64px;background:var(--cs-green-bg);color:var(--cs-green);font-size:2rem;">
+      <i class="bi bi-check-lg"></i>
+    </div>
+    <h2 class="h4 fw-bold mb-1" style="color:var(--cs-navy);">Complaint Received</h2>
+    <p class="text-muted mb-3">Your report has been saved securely in CivicSignal AI and queued for administrator review.</p>
+
+    <div class="d-inline-block px-4 py-2 rounded-3 border bg-light mb-4">
+      <div class="small text-muted">Unique Complaint ID</div>
+      <div class="h4 fw-bold mb-0" style="color:var(--cs-cyan);">{{ complaint.complaint_code }}</div>
+    </div>
+
+    <div class="text-start border rounded-3 p-3 bg-white mb-4 small">
+      <div class="row g-2">
+        <div class="col-sm-6"><strong>Title:</strong> {{ complaint.title }}</div>
+        <div class="col-sm-6"><strong>Category:</strong> {{ complaint.category }}</div>
+        <div class="col-sm-6"><strong>Location:</strong> {{ complaint.location_text }}</div>
+        <div class="col-sm-6"><strong>Status:</strong> {{ status_badge(complaint.status) }}</div>
+        <div class="col-sm-6"><strong>Priority Rec:</strong> {{ priority_badge(complaint.priority) }}</div>
+        <div class="col-sm-6"><strong>Routing:</strong> Pending Admin Approval</div>
+      </div>
+    </div>
+
+    {% if related_links %}
+      <div class="alert alert-warning text-start small mb-4">
+        <strong><i class="bi bi-exclamation-triangle me-1"></i> Potentially Related Report(s) Noted:</strong>
+        {{ related_links | length }} similar complaint(s) were linked for administrator review. Your original complaint is preserved separately.
+      </div>
+    {% endif %}
+
+    <div class="d-flex justify-content-center flex-wrap gap-2">
+      <a href="{{ url_for('complaints.detail', complaint_id=complaint.id) }}" class="btn btn-navy">Track This Complaint</a>
+      <a href="{{ url_for('complaints.report') }}" class="btn btn-outline-primary">Report Another</a>
+      <a href="{{ url_for('citizen.dashboard') }}" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

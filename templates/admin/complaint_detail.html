@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% from "base.html" import status_badge, priority_badge with context %}
+{% block title %}Review {{ complaint.complaint_code }} — Admin Console{% endblock %}
+{% block page_heading %}Review Complaint {{ complaint.complaint_code }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <a href="{{ url_for('admin.complaints_list') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to All Complaints
+  </a>
+  <button id="btnAdminReanalyze" type="button" class="btn btn-sm btn-outline-info" data-complaint-id="{{ complaint.id }}">
+    <i class="bi bi-stars me-1"></i> Run Fresh AI Analysis
+  </button>
+</div>
+
+<div class="row g-4">
+  <!-- Left Column: Complaint, AI Analysis & Duplicates -->
+  <div class="col-lg-8">
+    <div class="cs-card mb-4">
+      <div class="cs-card-header flex-wrap">
+        <div>
+          <div class="small fw-bold" style="color:var(--cs-cyan);">{{ complaint.complaint_code }} {% if complaint.civic_case %}&middot; Case {{ complaint.civic_case.case_number }}{% endif %}</div>
+          <h2 class="h5 fw-bold mb-0" style="color:var(--cs-navy);">{{ complaint.title }}</h2>
+        </div>
+        <div class="d-flex gap-2">{{ priority_badge(complaint.priority) }}{{ status_badge(complaint.status) }}</div>
+      </div>
+      <div class="cs-card-body">
+        <div class="row g-2 small mb-3 bg-light p-2 rounded-2">
+          <div class="col-sm-4"><strong>Reporter:</strong> {{ complaint.author.full_name }}</div>
+          <div class="col-sm-4"><strong>Email:</strong> {{ complaint.author.email }}</div>
+          <div class="col-sm-4"><strong>Phone:</strong> {{ complaint.author.phone or 'Not provided' }}</div>
+          <div class="col-sm-4"><strong>Category:</strong> {{ complaint.category }}</div>
+          <div class="col-sm-4"><strong>Location:</strong> {{ complaint.location_text }}</div>
+          <div class="col-sm-4"><strong>Submitted:</strong> {{ complaint.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+        </div>
+
+        <h3 class="h6 fw-bold" style="color:var(--cs-navy);">Original Citizen Description</h3>
+        <p class="p-3 bg-light border rounded-3 mb-3">{{ complaint.original_description }}</p>
+
+        {% if complaint.structured_description %}
+          <h3 class="h6 fw-bold" style="color:var(--cs-navy);">AI-Structured Description</h3>
+          <p class="p-3 border rounded-3 mb-3" style="background:#f0f9ff;border-color:#bae6fd !important;">{{ complaint.structured_description }}</p>
+        {% endif %}
+
+        {% if complaint.image_path %}
+          <h3 class="h6 fw-bold" style="color:var(--cs-navy);">Photo Evidence</h3>
+          <img src="{{ url_for('complaints.uploaded_file', filename=complaint.image_path) }}" class="img-fluid rounded-3 border" style="max-height:360px;" alt="Evidence">
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- AI Analysis & Tool Execution Trace -->
+    <div class="cs-card mb-4">
+      <div class="cs-card-header">
+        <h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);"><i class="bi bi-cpu me-1 text-info"></i> AI Agent Analysis</h3>
+        {% if latest_ai %}
+          <span class="ai-pill {% if latest_ai.analysis_provider.startswith('gemini:') %}ai-pill-live{% else %}ai-pill-fallback{% endif %}">
+            {{ latest_ai.analysis_provider }}
+          </span>
+        {% endif %}
+      </div>
+      <div class="cs-card-body small">
+        {% if latest_ai %}
+          <div class="row g-2 mb-2">
+            <div class="col-sm-6"><strong>Identified Problem:</strong> {{ latest_ai.identified_problem }}</div>
+            <div class="col-sm-6"><strong>Recommended Dept:</strong> {{ latest_ai.recommended_department }}</div>
+            <div class="col-sm-4"><strong>Suggested Priority:</strong> {{ latest_ai.priority }}</div>
+            <div class="col-sm-4"><strong>Confidence:</strong> {{ (latest_ai.confidence * 100) | round | int }}%</div>
+            <div class="col-sm-4"><strong>Admin Approved:</strong> {{ 'Yes' if latest_ai.approved_by_admin else 'Pending' }}</div>
+          </div>
+          <div class="mb-2"><strong>Recommendation Reason:</strong> {{ latest_ai.recommendation_reason }}</div>
+          <div class="mb-2">
+            <strong>Safety Indicators:</strong>
+            {% for s in latest_ai.get_safety_indicators() %}
+              <span class="badge bg-danger-subtle text-danger me-1">{{ s }}</span>
+            {% endfor %}
+          </div>
+          {% if latest_ai.get_missing_information() %}
+            <div class="mb-3">
+              <strong>Missing Information:</strong>
+              <ul class="mb-0 mt-1">{% for m in latest_ai.get_missing_information() %}<li>{{ m }}</li>{% endfor %}</ul>
+            </div>
+          {% endif %}
+          <details>
+            <summary class="fw-semibold text-muted" style="cursor:pointer;">Inspect Tool Execution Trace ({{ latest_ai.get_tool_trace() | length }} steps)</summary>
+            <div class="mt-2">
+              {% for step in latest_ai.get_tool_trace() %}
+                <div class="cs-tool-step">
+                  <span class="cs-tool-num">{{ step.step }}</span>
+                  <div class="flex-grow-1">
+                    <code>{{ step.tool }}()</code>
+                    <div class="text-muted text-break">{{ step.output }}</div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </details>
+        {% else %}
+          <p class="text-muted mb-0">No AI analysis stored yet for this complaint. Click <strong>Run Fresh AI Analysis</strong> above.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Potential Duplicate Review -->
+    <div class="cs-card">
+      <div class="cs-card-header">
+        <h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);"><i class="bi bi-layers me-1 text-warning"></i> Possible Duplicate Relationships</h3>
+      </div>
+      <div class="cs-card-body small">
+        {% if related_links %}
+          <p class="text-muted">Similarity is advisory only. Confirming or rejecting never deletes either original complaint.</p>
+          {% for link in related_links %}
+            <div class="border rounded-3 p-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <a href="{{ url_for('admin.complaint_detail', complaint_id=link.related_complaint.id) }}" class="fw-bold text-decoration-none">
+                  {{ link.related_complaint.complaint_code }} — {{ link.related_complaint.title }}
+                </a>
+                <div class="text-muted">
+                  Similarity: <strong>{{ (link.similarity_score * 100) | round | int }}%</strong>
+                  {% if link.distance_meters is not none %} &middot; Distance: <strong>{{ link.distance_meters | round | int }}m</strong>{% endif %}
+                  &middot; Status: <strong>{{ link.related_complaint.status }}</strong>
+                  &middot; Decision: <span class="badge bg-secondary-subtle text-dark">{{ link.admin_decision }}</span>
+                </div>
+              </div>
+              <div class="d-flex gap-1">
+                <form method="POST" action="{{ url_for('admin.decide_related', link_id=link.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="decision" value="confirmed_duplicate">
+                  <button class="btn btn-sm btn-outline-warning" type="submit">Confirm Same Case</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.decide_related', link_id=link.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="decision" value="not_duplicate">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit">Not Duplicate</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No potentially similar complaints flagged for this report.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Human-Approved Controls & Timeline -->
+  <div class="col-lg-4">
+    <!-- Approve AI & Create Official Case -->
+    <div class="cs-card mb-3 border-primary-subtle">
+      <div class="cs-card-header bg-primary-subtle">
+        <h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);"><i class="bi bi-check2-shield me-1"></i> Approve &amp; Create Case</h3>
+      </div>
+      <div class="cs-card-body">
+        <form method="POST" action="{{ url_for('admin.approve_complaint', complaint_id=complaint.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Assign Department <span class="text-muted fw-normal">(simulated)</span></label>
+            <select name="department" class="form-select form-select-sm">
+              {% for d in departments %}
+                <option value="{{ d.name }}" {% if d.name == (complaint.assigned_department or suggested_dept) %}selected{% endif %}>{{ d.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Priority</label>
+            <select name="priority" class="form-select form-select-sm">
+              {% for p in priorities %}
+                <option value="{{ p }}" {% if p == complaint.priority %}selected{% endif %}>{{ p }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Admin Remarks</label>
+            <textarea name="remarks" rows="2" class="form-control form-control-sm" placeholder="Optional approval note..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-navy btn-sm w-100">
+            <i class="bi bi-check2-circle me-1"></i> {{ 'Update Approved Case' if complaint.civic_case else 'Approve & Assign Case' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Update Status / Department / Remarks -->
+    <div class="cs-card mb-3">
+      <div class="cs-card-header"><h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Update Status &amp; Remarks</h3></div>
+      <div class="cs-card-body">
+        <form method="POST" action="{{ url_for('admin.update_complaint', complaint_id=complaint.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Status</label>
+            <select name="status" class="form-select form-select-sm">
+              {% for s in statuses %}
+                <option value="{{ s }}" {% if s == complaint.status %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Department</label>
+            <select name="department" class="form-select form-select-sm">
+              <option value="">-- Unchanged --</option>
+              {% for d in departments %}
+                <option value="{{ d.name }}" {% if d.name == complaint.assigned_department %}selected{% endif %}>{{ d.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Priority</label>
+            <select name="priority" class="form-select form-select-sm">
+              {% for p in priorities %}
+                <option value="{{ p }}" {% if p == complaint.priority %}selected{% endif %}>{{ p }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Remarks</label>
+            <textarea name="remarks" rows="2" class="form-control form-control-sm" placeholder="Visible to the citizen..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-cyan btn-sm w-100">Save Status Update</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Reject with Mandatory Reason -->
+    <div class="cs-card mb-3">
+      <div class="cs-card-header"><h3 class="h6 fw-bold mb-0 text-danger">Reject Report</h3></div>
+      <div class="cs-card-body">
+        <form method="POST" action="{{ url_for('admin.reject_complaint', complaint_id=complaint.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <textarea name="reason" rows="2" class="form-control form-control-sm" placeholder="Required reason for rejection..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-outline-danger btn-sm w-100">Reject Complaint</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="cs-card">
+      <div class="cs-card-header"><h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Action History</h3></div>
+      <div class="cs-card-body">
+        <ul class="cs-timeline">
+          {% for h in history %}
+            <li>
+              <div class="small fw-bold">{{ h.new_status }}</div>
+              <div class="small text-muted">{{ h.remarks }}</div>
+              <div class="text-secondary" style="font-size:0.72rem;">{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("btnAdminReanalyze")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  const id = btn.dataset.complaintId;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Running...`;
+  try {
+    const resp = await fetch(`/api/ai/reanalyze/${id}`, {
+      method: "POST",
+      headers: { "X-CSRFToken": window.getCsrfToken() }
+    });
+    if (resp.ok) {
+      window.location.reload();
+    } else {
+      alert("Unable to run AI analysis right now.");
+      btn.disabled = false;
+    }
+  } catch {
+    alert("Network error while running AI analysis.");
+    btn.disabled = false;
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% from "base.html" import status_badge, priority_badge with context %}
+{% block title %}{{ complaint.complaint_code }} — CivicSignal AI{% endblock %}
+{% block page_heading %}Complaint {{ complaint.complaint_code }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('citizen.my_complaints') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to My Complaints
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="cs-card mb-4">
+      <div class="cs-card-header flex-wrap">
+        <div>
+          <div class="small fw-bold" style="color:var(--cs-cyan);">{{ complaint.complaint_code }}</div>
+          <h2 class="h5 fw-bold mb-0" style="color:var(--cs-navy);">{{ complaint.title }}</h2>
+        </div>
+        <div class="d-flex gap-2">
+          {{ priority_badge(complaint.priority) }}
+          {{ status_badge(complaint.status) }}
+        </div>
+      </div>
+      <div class="cs-card-body">
+        <div class="row g-3 small mb-3">
+          <div class="col-sm-4"><span class="text-muted d-block">Category</span><strong>{{ complaint.category }}</strong></div>
+          <div class="col-sm-4"><span class="text-muted d-block">Assigned Department</span><strong>{{ complaint.assigned_department or 'Pending Admin Approval' }}</strong></div>
+          <div class="col-sm-4"><span class="text-muted d-block">Submitted</span><strong>{{ complaint.created_at.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+        </div>
+
+        {% if complaint.rejection_reason %}
+          <div class="alert alert-danger small">
+            <strong>Rejection Reason:</strong> {{ complaint.rejection_reason }}
+          </div>
+        {% endif %}
+
+        <h3 class="h6 fw-bold mt-3" style="color:var(--cs-navy);">Original Citizen Description</h3>
+        <p class="p-3 rounded-3 bg-light border mb-3">{{ complaint.original_description }}</p>
+
+        {% if complaint.structured_description %}
+          <h3 class="h6 fw-bold" style="color:var(--cs-navy);">AI-Structured Description</h3>
+          <p class="p-3 rounded-3 border mb-3" style="background:#f0f9ff;border-color:#bae6fd !important;">{{ complaint.structured_description }}</p>
+        {% endif %}
+
+        {% if complaint.image_path %}
+          <h3 class="h6 fw-bold" style="color:var(--cs-navy);">Uploaded Photo Evidence</h3>
+          <img src="{{ url_for('complaints.uploaded_file', filename=complaint.image_path) }}" alt="Complaint evidence" class="img-fluid rounded-3 border" style="max-height:360px;">
+        {% endif %}
+      </div>
+    </div>
+
+    {% if latest_ai %}
+      <div class="cs-card mb-4">
+        <div class="cs-card-header">
+          <h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);"><i class="bi bi-cpu me-1 text-info"></i> AI Analysis Summary</h3>
+          <span class="ai-pill {% if latest_ai.analysis_provider.startswith('gemini:') %}ai-pill-live{% else %}ai-pill-fallback{% endif %}">
+            {{ latest_ai.analysis_provider }}
+          </span>
+        </div>
+        <div class="cs-card-body small">
+          <div class="row g-2 mb-2">
+            <div class="col-sm-6"><strong>Identified Problem:</strong> {{ latest_ai.identified_problem }}</div>
+            <div class="col-sm-6"><strong>Recommended Dept:</strong> {{ latest_ai.recommended_department }}</div>
+            <div class="col-sm-6"><strong>Recommended Priority:</strong> {{ latest_ai.priority }}</div>
+            <div class="col-sm-6"><strong>Confidence:</strong> {{ (latest_ai.confidence * 100) | round | int }}%</div>
+          </div>
+          <div class="mb-2"><strong>Reason:</strong> {{ latest_ai.recommendation_reason }}</div>
+          <div class="mb-2">
+            <strong>Safety Indicators:</strong>
+            {% for s in latest_ai.get_safety_indicators() %}
+              <span class="badge bg-danger-subtle text-danger me-1">{{ s }}</span>
+            {% endfor %}
+          </div>
+          {% if latest_ai.get_missing_information() %}
+            <div>
+              <strong>Suggested Clarifications:</strong>
+              <ul class="mb-0 mt-1">
+                {% for m in latest_ai.get_missing_information() %}<li>{{ m }}</li>{% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if related_links %}
+      <div class="cs-card">
+        <div class="cs-card-header">
+          <h3 class="h6 fw-bold mb-0 text-warning-emphasis"><i class="bi bi-link-45deg me-1"></i> Potentially Related Reports</h3>
+        </div>
+        <div class="cs-card-body small">
+          <p class="text-muted">These reports were flagged for similarity review. Your original complaint remains preserved.</p>
+          {% for link in related_links %}
+            <div class="border rounded-2 p-2 mb-2">
+              <strong>{{ link.related_complaint.complaint_code }}</strong> &mdash; {{ link.related_complaint.title }}
+              <div class="text-muted">
+                Similarity: {{ (link.similarity_score * 100) | round | int }}%
+                {% if link.distance_meters is not none %} &middot; Distance: {{ link.distance_meters | round | int }}m{% endif %}
+                &middot; Status: {{ link.related_complaint.status }}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Column: Location & Status Timeline -->
+  <div class="col-lg-4">
+    <div class="cs-card mb-4">
+      <div class="cs-card-header"><h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Location</h3></div>
+      <div class="cs-card-body">
+        <div class="small fw-semibold mb-2"><i class="bi bi-geo-alt me-1 text-info"></i>{{ complaint.location_text }}</div>
+        {% if complaint.has_coordinates %}
+          <div class="text-muted small mb-2">Coords: {{ "%.5f"|format(complaint.latitude) }}, {{ "%.5f"|format(complaint.longitude) }}</div>
+          {% if maps_configured %}
+            <div id="detailMap" class="cs-map-box" style="height:220px;"
+                 data-lat="{{ complaint.latitude }}" data-lng="{{ complaint.longitude }}" data-title="{{ complaint.title }}"></div>
+          {% else %}
+            <div class="border rounded-2 p-3 bg-light small text-muted text-center">
+              Coordinates saved. Add <code>GOOGLE_MAPS_API_KEY</code> in <code>.env</code> to display the interactive pin map.
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="small text-muted">No GPS coordinates attached.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="cs-card">
+      <div class="cs-card-header"><h3 class="h6 fw-bold mb-0" style="color:var(--cs-navy);">Status Timeline</h3></div>
+      <div class="cs-card-body">
+        <ul class="cs-timeline">
+          {% for h in history %}
+            <li>
+              <div class="small fw-bold" style="color:var(--cs-navy);">{{ h.new_status }}</div>
+              <div class="small text-muted">{{ h.remarks }}</div>
+              <div class="text-secondary" style="font-size:0.72rem;">{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if maps_configured and complaint.has_coordinates %}
+  <script src="{{ url_for('static', filename='js/maps.js') }}"></script>
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initCivicDetailMap"></script>
+{% endif %}
+{% endblock %}

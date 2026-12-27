@@ -1,0 +1,22 @@
+# Secrets & local environment
+.env
+*.env.local
+
+# Python virtual environment
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# SQLite database & local uploads
+instance/*.db
+instance/*.sqlite3
+uploads/*
+!uploads/.gitkeep
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
